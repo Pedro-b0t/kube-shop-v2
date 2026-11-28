@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>PM-04 Projeto Final - KubeShop na nuvem</title>
+<style>
+  @page { size: A4; margin: 16mm 15mm 16mm 15mm; }
+  * { box-sizing: border-box; }
+  body { font-family: "Segoe UI", Arial, sans-serif; font-size: 10.2pt; color: #1f2a24; line-height: 1.42; margin: 0; }
+  h1 { font-size: 20pt; color: #1c3a2a; margin: 0 0 6px; }
+  h2 { font-size: 14.5pt; color: #1c3a2a; border-bottom: 2px solid #b7e27a; padding-bottom: 3px; margin: 20px 0 8px; break-after: avoid; }
+  h3 { font-size: 11.5pt; color: #24513a; margin: 14px 0 6px; break-after: avoid; }
+  p { margin: 5px 0 7px; text-align: justify; }
+  ul { margin: 4px 0 8px 18px; padding: 0; } li { margin: 2px 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9pt; break-inside: avoid; }
+  tr { break-inside: avoid; }
+  th, td { border: 1px solid #c9d3cc; padding: 4px 6px; vertical-align: top; text-align: left; }
+  th { background: #e8f3dc; color: #1c3a2a; }
+  code { font-family: Consolas, monospace; font-size: 8.6pt; background: #f1f4f2; padding: 0 3px; border-radius: 3px; }
+  a { color: #1d5e9e; text-decoration: none; word-break: break-all; }
+  .page-break { break-before: page; }
+  .cover { height: 260mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .top { margin-top: 18mm; }
+  .cover img.logo { height: 26mm; }
+  .cover .tag { color: #4c6b58; font-size: 11pt; letter-spacing: .5px; text-transform: uppercase; margin-top: 14mm; }
+  .cover h1 { font-size: 26pt; margin-top: 4mm; line-height: 1.15; }
+  .cover .sub { font-size: 13pt; color: #35584a; margin-top: 4mm; }
+  .cover .box { border-left: 5px solid #b7e27a; background: #f4f8f1; padding: 10px 14px; font-size: 10.5pt; }
+  .cover .box p { margin: 3px 0; text-align: left; }
+  .fig { margin: 8px 0 12px; text-align: center; break-inside: avoid; }
+  .fig img { max-width: 100%; max-height: 118mm; border: 1px solid #c9d3cc; }
+  .fig.small img { max-height: 78mm; }
+  .fig .cap { font-size: 8.6pt; color: #4c6b58; margin-top: 3px; }
+  .ok { color: #1e7b34; font-weight: 600; }
+  .note { background: #fff8e1; border-left: 4px solid #e8b400; padding: 6px 10px; margin: 8px 0; font-size: 9.3pt; }
+  .tot td { font-weight: 700; background: #f4f8f1; }
+  .num { text-align: right; white-space: nowrap; }
+  .toc li { margin: 1px 0; }
+  svg text { font-family: "Segoe UI", Arial, sans-serif; }
+</style>
+</head>
+<body>
+
+<!-- ===================== CAPA ===================== -->
+<section class="cover">
+  <div class="top">
+    <img class="logo" src="../docs/assets/zibiska-korp-logo.png" alt="Zibiska Korp">
+    <div class="tag">PM-04 · Projeto Final · DevOps e Infraestrutura</div>
+    <h1>KubeShop na nuvem: automação de infraestrutura com Terraform, Ansible e CI/CD</h1>
+    <div class="sub">Implantação do marketplace da Zibiska Korp em duas VMs no Google Cloud, com banco isolado em rede privada e operação por pipelines</div>
+  </div>
+  <div class="box">
+    <p><b>Integrantes</b></p>
+    <p>Pedro Henrique de Oliveira — RA 506477</p>
+    <p>Pablo Alberto Centurion Leguizamon Junior — RA 503677</p>
+    <p style="margin-top:8px"><b>Turma:</b> 6º Período — Prof. Laercio, Prof. William</p>
+    <p><b>Repositório Git:</b> <a href="https://github.com/Pedro-b0t/kube-shop-v2">https://github.com/Pedro-b0t/kube-shop-v2</a></p>
+    <p><b>Loja publicada:</b> <a href="http://35.215.252.17">http://35.215.252.17</a> (ambiente <code>dev</code>, GCP <code>southamerica-east1-a</code>)</p>
+    <p><b>Data:</b> 28/11/2026</p>
+  </div>
+</section>
+
+<!-- ===================== SUMÁRIO ===================== -->
+<section class="page-break">
+<h2>Sumário</h2>
+<ol class="toc">
+  <li>Integrantes e responsabilidades</li>
+  <li>Análise da demanda</li>
+  <li>Arquitetura e decisões técnicas</li>
+  <li>Automação: Terraform, Ansible e pipelines</li>
+  <li>Estimativa de custos</li>
+  <li>Evidências de execução (cenários do PM-04 e critérios de aceite)</li>
+  <li>Rastreabilidade: requisitos × entrega</li>
+  <li>Operação, desativação e limitações</li>
+</ol>
+
+<h2>1. Integrantes e responsabilidades</h2>
+<table>
+  <tr><th style="width:34%">Integrante</th><th>Responsabilidades</th></tr>
+  <tr><td>Pedro Henrique de Oliveira<br>RA 506477</td><td>Conta e projeto GCP, bootstrap (state, Service Accounts, Workload Identity Federation), Terraform (rede, VMs, discos, IAM), pipelines GitHub Actions, integração com o CI/CD da aplicação, execução dos cenários e coleta de evidências.</td></tr>
+  <tr><td>Pablo Alberto Centurion Leguizamon Junior<br>RA 503677</td><td>Ansible (roles <code>common</code>, <code>docker</code>, <code>mongodb</code>, <code>app</code>, <code>backup</code> e playbooks de operação), adaptação da aplicação para dois hosts, documentação de arquitetura, operação, validação, integração CI/CD e custos.</td></tr>
+</table>
+
+<h2>2. Análise da demanda</h2>
+<h3>2.1 Contexto</h3>
+<p>A Zibiska Korp, holding de varejo em expansão para o digital, quer usar o KubeShop como base de seu marketplace. O código e o CI/CD da aplicação já existem; falta um profissional de infraestrutura para publicar a loja na nuvem, separar aplicação e banco em servidores distintos e automatizar o ciclo de vida do ambiente por pipelines, com procedimentos documentados para a equipe do cliente. O foco é infraestrutura: nenhuma funcionalidade de negócio foi desenvolvida.</p>
+
+<h3>2.2 Componentes e dependências identificados</h3>
+<table>
+  <tr><th>Componente</th><th>Tecnologia</th><th>Necessidades levantadas no repositório</th><th>Onde roda</th></tr>
+  <tr><td>Frontend</td><td>React servido por Nginx (container não-root, porta 8080)</td><td>Entrega a interface e faz proxy de <code>/api</code> para a API; healthcheck <code>/healthz</code>.</td><td>VM app (porta 80 pública)</td></tr>
+  <tr><td>API</td><td>Node.js 24 / Express (porta 3000)</td><td>Catálogo em memória; grava e lê pedidos; precisa de <code>MONGO_HOST</code>, usuário e senha (arquivo de segredo); prontidão em <code>/api/health/ready</code> verifica o banco.</td><td>VM app (sem porta publicada)</td></tr>
+  <tr><td>Banco</td><td>MongoDB 8.0.17 autenticado</td><td>Usuário root e usuário de aplicação <code>readWrite</code> criados por <code>init.js</code>; dados em <code>/data/db</code> persistentes.</td><td>VM db exclusiva, sem IP público</td></tr>
+</table>
+<p>Fluxo funcional: o navegador acessa <code>GET /</code> no Nginx; o catálogo (<code>GET /api/products</code>) vem da API; pedidos (<code>POST/GET /api/orders</code>) são gravados e consultados no MongoDB. Só a API acessa o banco.</p>
+
+<h3>2.3 Requisitos do escopo e solução adotada</h3>
+<table>
+  <tr><th style="width:22%">Requisito</th><th>Como foi atendido</th></tr>
+  <tr><td>REQ-01 Servidores</td><td>Duas VMs criadas pelo Terraform: <code>kubeshop-dev-app</code> (Nginx + API) e <code>kubeshop-dev-db</code> (MongoDB). Recursos adicionais (NAT, bucket, registry) justificados na seção 3.</td></tr>
+  <tr><td>REQ-02 Banco isolado</td><td>VM do banco sem interface pública; porta 27017 publicada pelo container apenas no IP privado <code>10.10.0.20</code>.</td></tr>
+  <tr><td>REQ-03 Rede privada</td><td>Firewall permite 27017 somente com origem na Service Account da VM app; regra explícita de negação para as demais origens. Administração via SSH apenas pelo túnel do Identity-Aware Proxy (IAP).</td></tr>
+  <tr><td>REQ-04 Acessos</td><td>Pipeline autentica por Workload Identity Federation (sem chave JSON); senhas e chave SSH só em GitHub Secrets; tarefas sensíveis com <code>no_log</code>; inventário publicado sem IPs.</td></tr>
+  <tr><td>REQ-05 Persistência</td><td>Disco persistente dedicado ao MongoDB, separado do disco de boot; snapshots diários e <code>mongodump</code> diário para o Cloud Storage. Pedido preservado após reinício e após troca do tipo da VM do banco (seção 6).</td></tr>
+</table>
+
+<h3>2.4 Adaptação para servidores separados</h3>
+<p>O <code>compose.yaml</code> original concentrava os três serviços em um único host. Ele foi dividido em dois templates Ansible: <code>compose.db.yaml</code> (MongoDB, scripts de inicialização e healthcheck do repositório, volume no disco dedicado) e <code>compose.app.yaml</code> (frontend e API com as mesmas restrições de segurança do original: <code>read_only</code>, <code>cap_drop: ALL</code>, <code>no-new-privileges</code>). A API passou a usar <code>MONGO_HOST</code> com o IP privado fixo do banco. A ordem de inicialização é garantida pelo playbook (banco configurado antes da aplicação) e pelos healthchecks: o compose da aplicação só conclui quando a API responde <code>/api/health/ready</code>, que depende do banco.</p>
+</section>
+
+<!-- ===================== ARQUITETURA ===================== -->
+<section class="page-break">
+<h2>3. Arquitetura e decisões técnicas</h2>
+<div class="fig">
+<svg width="100%" viewBox="0 0 760 380" xmlns="http://www.w3.org/2000/svg">
+  <defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 z" fill="#24513a"/></marker></defs>
+  <rect x="8" y="150" width="96" height="58" rx="8" fill="#f4f8f1" stroke="#24513a"/>
+  <text x="56" y="175" text-anchor="middle" font-size="12" font-weight="600">Usuários</text>
+  <text x="56" y="193" text-anchor="middle" font-size="10">navegador</text>
+  <rect x="8" y="16" width="96" height="62" rx="8" fill="#eef2fb" stroke="#1d5e9e"/>
+  <text x="56" y="40" text-anchor="middle" font-size="11" font-weight="600">GitHub Actions</text>
+  <text x="56" y="57" text-anchor="middle" font-size="9.5">Terraform + Ansible</text>
+  <text x="56" y="70" text-anchor="middle" font-size="9.5">(WIF, sem chaves)</text>
+  <rect x="140" y="8" width="612" height="364" rx="10" fill="none" stroke="#7a9a86" stroke-dasharray="6 4"/>
+  <text x="152" y="26" font-size="11" fill="#4c6b58">GCP · projeto kubeshop-zibiska-pm04 · southamerica-east1-a</text>
+  <rect x="160" y="40" width="452" height="250" rx="10" fill="#fbfdf9" stroke="#24513a"/>
+  <text x="172" y="58" font-size="11" fill="#24513a">VPC kubeshop-dev-vpc · sub-rede privada 10.10.0.0/24</text>
+  <rect x="180" y="72" width="190" height="150" rx="8" fill="#e8f3dc" stroke="#24513a"/>
+  <text x="275" y="92" text-anchor="middle" font-size="12" font-weight="700">VM 1 · kubeshop-dev-app</text>
+  <text x="275" y="108" text-anchor="middle" font-size="9.5">e2-small · Debian 12 · 10.10.0.10</text>
+  <rect x="196" y="118" width="158" height="38" rx="6" fill="#fff" stroke="#7a9a86"/>
+  <text x="275" y="134" text-anchor="middle" font-size="10.5">Nginx + React</text>
+  <text x="275" y="148" text-anchor="middle" font-size="9">porta 80 → 8080</text>
+  <rect x="196" y="166" width="158" height="38" rx="6" fill="#fff" stroke="#7a9a86"/>
+  <text x="275" y="182" text-anchor="middle" font-size="10.5">API Node.js / Express</text>
+  <text x="275" y="196" text-anchor="middle" font-size="9">porta 3000 (rede Docker)</text>
+  <rect x="410" y="72" width="186" height="150" rx="8" fill="#e8f3dc" stroke="#24513a"/>
+  <text x="503" y="92" text-anchor="middle" font-size="12" font-weight="700">VM 2 · kubeshop-dev-db</text>
+  <text x="503" y="108" text-anchor="middle" font-size="9.5">e2-small · sem IP público · 10.10.0.20</text>
+  <rect x="426" y="118" width="154" height="38" rx="6" fill="#fff" stroke="#7a9a86"/>
+  <text x="503" y="134" text-anchor="middle" font-size="10.5">MongoDB 8.0.17</text>
+  <text x="503" y="148" text-anchor="middle" font-size="9">autenticado · 10.10.0.20:27017</text>
+  <rect x="426" y="166" width="154" height="38" rx="6" fill="#fff" stroke="#7a9a86"/>
+  <text x="503" y="182" text-anchor="middle" font-size="10.5">Disco pd-balanced 10 GB</text>
+  <text x="503" y="196" text-anchor="middle" font-size="9">/var/lib/mongo · snapshots</text>
+  <line x1="354" y1="185" x2="424" y2="138" stroke="#24513a" stroke-width="1.6" marker-end="url(#a)"/>
+  <text x="392" y="236" text-anchor="middle" font-size="9" fill="#24513a">27017 só da SA app</text>
+  <rect x="180" y="238" width="190" height="40" rx="6" fill="#fff" stroke="#b9c7be"/>
+  <text x="275" y="256" text-anchor="middle" font-size="9.5">Firewall: 80 público · 22 só IAP</text>
+  <text x="275" y="270" text-anchor="middle" font-size="9.5">27017 negado às demais origens</text>
+  <rect x="410" y="238" width="186" height="40" rx="6" fill="#fff" stroke="#b9c7be"/>
+  <text x="503" y="256" text-anchor="middle" font-size="9.5">Cloud NAT (saída apt/Docker)</text>
+  <text x="503" y="270" text-anchor="middle" font-size="9.5">sem entrada da internet</text>
+  <rect x="630" y="40" width="112" height="70" rx="8" fill="#fff" stroke="#7a9a86"/>
+  <text x="686" y="62" text-anchor="middle" font-size="10.5" font-weight="600">Artifact Registry</text>
+  <text x="686" y="78" text-anchor="middle" font-size="9">imagens api e</text>
+  <text x="686" y="91" text-anchor="middle" font-size="9">frontend (tags fixas)</text>
+  <rect x="630" y="130" width="112" height="70" rx="8" fill="#fff" stroke="#7a9a86"/>
+  <text x="686" y="152" text-anchor="middle" font-size="10.5" font-weight="600">Cloud Storage</text>
+  <text x="686" y="168" text-anchor="middle" font-size="9">backups mongodump</text>
+  <text x="686" y="181" text-anchor="middle" font-size="9">retenção 30 dias</text>
+  <rect x="630" y="220" width="112" height="70" rx="8" fill="#fff" stroke="#7a9a86"/>
+  <text x="686" y="242" text-anchor="middle" font-size="10.5" font-weight="600">Bucket tfstate</text>
+  <text x="686" y="258" text-anchor="middle" font-size="9">state versionado</text>
+  <text x="686" y="271" text-anchor="middle" font-size="9">com lock</text>
+  <rect x="160" y="306" width="452" height="54" rx="8" fill="#eef2fb" stroke="#1d5e9e"/>
+  <text x="386" y="328" text-anchor="middle" font-size="10.5" font-weight="600">Identity-Aware Proxy (35.235.240.0/20)</text>
+  <text x="386" y="345" text-anchor="middle" font-size="9.5">único caminho de SSH para o Ansible; nenhuma VM expõe a porta 22 à internet</text>
+  <line x1="104" y1="179" x2="194" y2="137" stroke="#24513a" stroke-width="1.8" marker-end="url(#a)"/>
+  <text x="56" y="226" text-anchor="middle" font-size="9" fill="#24513a">HTTP 80</text>
+  <text x="56" y="238" text-anchor="middle" font-size="9" fill="#24513a">35.215.252.17</text>
+  <line x1="56" y1="78" x2="56" y2="146" stroke="#1d5e9e" stroke-width="1.4" stroke-dasharray="4 3"/>
+  <path d="M104,50 C130,50 130,330 158,330" fill="none" stroke="#1d5e9e" stroke-width="1.4" stroke-dasharray="4 3" marker-end="url(#a)"/>
+  <line x1="596" y1="160" x2="628" y2="160" stroke="#7a9a86" stroke-width="1.3" marker-end="url(#a)"/>
+  <line x1="370" y1="100" x2="628" y2="80" stroke="#7a9a86" stroke-width="1.1" stroke-dasharray="3 3" marker-end="url(#a)"/>
+</svg>
+<div class="cap">Figura 1 — Arquitetura implantada. Linhas tracejadas azuis: automação; verdes: tráfego da aplicação; cinza: pull de imagens e envio de backups.</div>
+</div>
+
+<h3>3.1 Provedor, região e ferramentas</h3>
+<ul>
+  <li><b>Google Cloud Platform:</b> conta disponível na equipe, provider Terraform maduro e recursos que reduzem a superfície de ataque sem custo de servidor extra: IAP para SSH (sem bastion), Workload Identity Federation para o GitHub Actions (sem chaves de longa duração) e Cloud NAT gerenciado.</li>
+  <li><b>Região <code>southamerica-east1</code> (São Paulo):</b> menor latência para clientes brasileiros e dados mantidos no país. É mais cara que regiões dos EUA, o que está refletido na estimativa.</li>
+  <li><b>Terraform</b> para rede, VMs, discos e IAM, em duas stacks: <code>shared</code> (registry e bucket de backups, que sobrevivem à desativação) e <code>env</code> (recursos do ambiente). <b>Ansible</b> para SO, Docker, contêineres e rotinas de operação. <b>GitHub Actions</b> por estar integrado ao repositório e permitir execução manual com parâmetros.</li>
+</ul>
+
+<h3>3.2 Dimensionamento</h3>
+<table>
+  <tr><th>Recurso</th><th>Configuração</th><th>Motivo</th></tr>
+  <tr><td>VM app</td><td>e2-small (2 vCPU compartilhadas, 2 GB), Debian 12, boot 10 GB pd-balanced</td><td>Nginx e API usam poucos centenas de MB; e2-micro (1 GB) ficaria no limite com Docker e atualizações de imagem.</td></tr>
+  <tr><td>VM db</td><td>e2-small (2 GB), boot 10 GB; MongoDB com cache WiredTiger de 0,25 GB</td><td>Volume de dados pequeno (pedidos fictícios). O Cenário 2 demonstrou o aumento para e2-medium (4 GB) sem perda de dados, caminho de crescimento documentado.</td></tr>
+  <tr><td>Disco de dados</td><td>10 GB pd-balanced dedicado, montado em <code>/var/lib/mongo</code></td><td>Desacopla os dados da VM: trocar tipo ou recriar a VM não apaga o banco. Pode ser ampliado pelo parâmetro <code>db_disk_size_gb</code>.</td></tr>
+  <tr><td>Recursos adicionais</td><td>Cloud NAT, Artifact Registry, 2 buckets</td><td>NAT: saída da VM sem IP público. Registry: imagens versionadas da aplicação. Buckets: backups e Terraform state.</td></tr>
+</table>
+
+<h3>3.3 Rede e acessos</h3>
+<table>
+  <tr><th>Regra de firewall</th><th>Origem</th><th>Destino</th><th>Porta</th></tr>
+  <tr><td><code>allow-http-app</code></td><td>0.0.0.0/0</td><td>SA da VM app</td><td>80/tcp</td></tr>
+  <tr><td><code>allow-ssh-iap</code></td><td>35.235.240.0/20 (IAP)</td><td>SA app e SA db</td><td>22/tcp</td></tr>
+  <tr><td><code>allow-mongo-from-app</code></td><td>SA da VM app</td><td>SA da VM db</td><td>27017/tcp</td></tr>
+  <tr><td><code>deny-mongo-other</code> (prioridade 2000)</td><td>0.0.0.0/0</td><td>SA da VM db</td><td>27017/tcp — negado</td></tr>
+</table>
+<p>As regras usam contas de serviço (e não tags), então uma VM só recebe o acesso se tiver a identidade correta. Os IPs internos são reservados (<code>10.10.0.10</code> e <code>10.10.0.20</code>), por isso a API continua apontando para o mesmo endereço mesmo se a VM do banco for recriada.</p>
+
+<h3>3.4 Identidades e segredos</h3>
+<ul>
+  <li>GitHub Actions → GCP por <b>Workload Identity Federation</b>, restrita ao repositório <code>Pedro-b0t/kube-shop-v2</code>. Service Accounts separadas: pipeline de infraestrutura, CI da aplicação (só publica imagens), VM app (só lê imagens) e VM db (só grava backups).</li>
+  <li>Senhas do MongoDB e chave SSH do pipeline ficam em <b>GitHub Secrets</b>; nas VMs são gravadas em arquivos dentro de <code>/opt/kubeshop</code> (diretório restrito ao root) e montadas como Docker secrets. A senha nunca aparece em linha de comando do host nem nos logs.</li>
+</ul>
+
+<h3>3.5 Acesso à loja, DNS e TLS</h3>
+<p>A loja é acessada por HTTP em <b>http://35.215.252.17</b>, IP estático reservado. Não foram usados DNS nem TLS: a demanda trata de pedidos fictícios, sem login nem pagamento, e não houve fornecimento de domínio pelo cliente. Para produção, a recomendação é registrar um domínio no Cloud DNS e emitir certificado (Let's Encrypt no Nginx ou certificado gerenciado em um Load Balancer); ver limitações na seção 8.</p>
+
+<h3>3.6 Persistência, backup e Terraform state</h3>
+<ul>
+  <li><b>Snapshots</b> diários do disco de dados (06:00 UTC), retenção de 7 dias.</li>
+  <li><b>Backup lógico</b> automatizado: <code>mongodump</code> diário às 05:30 UTC por <i>systemd timer</i>, enviado para <code>gs://kubeshop-zibiska-pm04-kubeshop-backups/dev/</code>, retenção de 30 dias. Restauração testada pelo pipeline com conferência da contagem de pedidos.</li>
+  <li><b>Terraform state</b> no bucket <code>kubeshop-zibiska-pm04-tfstate</code>, com versionamento, acesso uniforme, acesso público bloqueado e <i>lock</i> nativo; um prefixo por ambiente/instância. Recuperação: listar versões (<code>gcloud storage ls -a</code>) e restaurar a geração desejada.</li>
+</ul>
+</section>
+
+<!-- ===================== AUTOMAÇÃO ===================== -->
+<section class="page-break">
+<h2>4. Automação: Terraform, Ansible e pipelines</h2>
+<h3>4.1 Pipeline principal (<code>infra-deploy.yml</code>)</h3>
+<p>Execução manual (<i>workflow_dispatch</i>) com jobs dependentes; qualquer falha interrompe os seguintes:</p>
+<table>
+  <tr><th>Job</th><th>O que faz</th></tr>
+  <tr><td>Validar</td><td>Valida os parâmetros (regex contra injeção), <code>terraform fmt</code>/<code>validate</code>, <code>ansible-playbook --syntax-check</code> e <code>ansible-lint</code>.</td></tr>
+  <tr><td>Planejar</td><td><code>terraform init</code> com backend GCS e <code>terraform plan</code> das duas stacks; o plano vai para o resumo da execução e é guardado como artefato.</td></tr>
+  <tr><td>Provisionar</td><td><code>terraform apply</code> exatamente do plano revisado (apenas com <code>action=apply</code>).</td></tr>
+  <tr><td>Publicar imagens</td><td>Opcional (<code>build_images</code>): constrói e publica <code>api</code> e <code>frontend</code> no Artifact Registry.</td></tr>
+  <tr><td>Configurar</td><td>Gera o inventário a partir do <code>terraform output</code>, conecta via IAP e executa <code>site.yml</code>; opcionalmente repete o playbook e falha se houver alterações (idempotência); valida a loja e o isolamento.</td></tr>
+</table>
+
+<h3>4.2 Parâmetros da pipeline</h3>
+<table>
+  <tr><th>Parâmetro PM-04</th><th>Parâmetro implementado</th><th>Efeito real</th></tr>
+  <tr><td>environment</td><td><code>environment</code> (dev/homolog/prod)</td><td>State, nomes, rede e backups separados por ambiente</td></tr>
+  <tr><td>instance_name</td><td><code>instance_name</code></td><td>Prefixo das VMs e recursos (<code>kubeshop-dev-app</code>)</td></tr>
+  <tr><td>instance_type</td><td><code>app_machine_type</code>, <code>db_machine_type</code></td><td>Terraform altera o tipo das VMs <i>in-place</i></td></tr>
+  <tr><td>docker_image / docker_tag</td><td><code>app_version</code>, <code>mongo_image_tag</code>, <code>build_images</code>, <code>force_pull_images</code></td><td>Ansible atualiza os contêineres para as tags informadas</td></tr>
+  <tr><td>update_os</td><td><code>update_os</code>, <code>allow_reboot</code></td><td>Ansible aplica <code>apt dist-upgrade</code> e reinicia de forma controlada quando necessário</td></tr>
+  <tr><td>extra_packages</td><td><code>extra_packages</code></td><td>Ansible instala os pacotes informados</td></tr>
+  <tr><td>—</td><td><code>db_disk_size_gb</code>, <code>action</code>, <code>check_idempotence</code>, <code>run_smoke</code></td><td>Aumento de disco, plan/apply, teste de idempotência e validação final</td></tr>
+</table>
+
+<h3>4.3 Demais workflows</h3>
+<table>
+  <tr><th>Workflow</th><th>Uso</th></tr>
+  <tr><td><code>infra-ops.yml</code></td><td>Rotinas cotidianas: <code>health</code>, <code>verify</code>, <code>logs</code>, <code>restart</code>, <code>backup</code>; e <code>restore</code>, que exige digitar <code>RESTORE</code>.</td></tr>
+  <tr><td><code>infra-destroy.yml</code></td><td>Desativação: exige <code>DESTRUIR-&lt;ambiente&gt;</code>, faz backup final e lista snapshots e backups que continuam gerando custo. Apagar registry e backups exige uma segunda confirmação.</td></tr>
+  <tr><td><code>infra-app-deploy.yml</code></td><td>Implanta somente uma versão da aplicação; chamado pelo CI/CD ou manualmente para <i>rollback</i>.</td></tr>
+  <tr><td><code>app-cicd.yml</code></td><td>CI/CD de referência da aplicação: testes e build → publicação das imagens (tag <code>sha-&lt;commit&gt;</code>) → chamada do deploy.</td></tr>
+</table>
+
+<h3>4.4 Integração com o CI/CD existente</h3>
+<p>Pontos de integração documentados: destino das imagens <code>southamerica-east1-docker.pkg.dev/kubeshop-zibiska-pm04/kubeshop/{api,frontend}:&lt;tag&gt;</code>; autenticação do CI por WIF com a conta <code>kubeshop-ci</code> (papel <code>artifactregistry.writer</code>); disparo do deploy chamando <code>infra-app-deploy.yml</code> com <code>environment</code> e <code>app_version</code>. O CI da aplicação é responsável por testes, build e publicação; os pipelines de infraestrutura cuidam de VMs, rede, configuração, implantação, backups e desativação.</p>
+
+<h3>4.5 Falhas e recuperação</h3>
+<ul>
+  <li>Scripts com <code>set -euo pipefail</code> e jobs encadeados: um erro interrompe a execução e aparece como anotação.</li>
+  <li><code>concurrency</code> por ambiente impede duas execuções simultâneas sobre o mesmo state.</li>
+  <li>Recuperação: reexecutar o pipeline (idempotente); voltar uma versão da aplicação com <code>infra-app-deploy</code>; restaurar o state por versão do bucket; restaurar dados por <code>restore</code> ou snapshot.</li>
+  <li>Todo log do Ansible fica salvo como artefato da execução (30 dias), sem segredos.</li>
+</ul>
+</section>
+
+<!-- ===================== CUSTOS ===================== -->
+<section class="page-break">
+<h2>5. Estimativa de custos (ACE-09)</h2>
+<p><b>Premissas:</b> GCP, região <code>southamerica-east1</code>, moeda BRL, preços de tabela consultados em 28/11/2026 na <i>Cloud Billing Catalog API</i> (sem descontos), 730 horas/mês com o ambiente ligado 24×7, configuração padrão (duas VMs e2-small).</p>
+<table>
+  <tr><th>Item</th><th>Base de cálculo</th><th class="num">R$/mês</th></tr>
+  <tr><td>VM app e2-small</td><td>0,5 vCPU × R$ 0,211270/h + 2 GB × R$ 0,028314/h = R$ 0,162263/h × 730 h</td><td class="num">118,45</td></tr>
+  <tr><td>VM db e2-small</td><td>idem</td><td class="num">118,45</td></tr>
+  <tr><td>Discos de boot</td><td>2 × 10 GB pd-balanced × R$ 0,915270/GB·mês</td><td class="num">18,31</td></tr>
+  <tr><td>Disco de dados do MongoDB</td><td>10 GB pd-balanced × R$ 0,915270</td><td class="num">9,15</td></tr>
+  <tr><td>Snapshots diários (7 dias)</td><td>~2 GB incrementais × R$ 0,488144</td><td class="num">0,98</td></tr>
+  <tr><td>IPs externos</td><td>2 IPv4 em uso (loja + NAT): 1.460 h − 721 h da faixa gratuita × R$ 0,030509/h</td><td class="num">22,55</td></tr>
+  <tr><td>Cloud NAT</td><td>730 h × R$ 0,008543 + 5 GB processados × R$ 0,274581</td><td class="num">7,61</td></tr>
+  <tr><td>Tráfego de saída</td><td>10 GB para as Américas × R$ 1,159342 (tabela Premium; o IP da loja usa o tier Standard, mais barato)</td><td class="num">11,59</td></tr>
+  <tr><td>Backups no Cloud Storage</td><td>1 GB Standard São Paulo × R$ 0,213563</td><td class="num">0,21</td></tr>
+  <tr><td>Artifact Registry</td><td>1 GB de imagens, 0,5 GB gratuito, × R$ 0,610180</td><td class="num">0,31</td></tr>
+  <tr><td>Terraform state, logs, GitHub Actions</td><td>Abaixo das faixas gratuitas (state de poucos KB; Cloud Logging &lt; 50 GB; minutos de Actions)</td><td class="num">0,00</td></tr>
+  <tr class="tot"><td colspan="2">Total mensal estimado</td><td class="num">≈ 307,61</td></tr>
+</table>
+<p><b>Conferência com o custo real:</b> o relatório de faturamento do projeto mostrou <b>R$ 5,85</b> até 28/11 (Compute Engine R$ 4,59; Cloud NAT R$ 0,49; Persistent Disk R$ 0,36; outros R$ 0,41), cobrindo cerca de 15 horas de ambiente ligado. A estimativa para esse período é R$ 6,53 (R$ 307,61 ÷ 730 h × 15,5 h); a diferença se explica pela defasagem de algumas horas do faturamento. A média diária estimada é de R$ 10,11.</p>
+<p><b>Fatores que alteram o valor:</b> o Cenário 2 deixou a VM do banco em e2-medium, que soma R$ 118,45/mês (R$ 236,90 no total da VM); mais tráfego de clientes aumenta a saída de rede; manter o ambiente desligado fora do horário reduz o custo das VMs proporcionalmente (discos e IPs continuam cobrando). Itens de <i>Network Intelligence Center</i> (Network Analyzer, Topology, Performance Dashboards, R$ 0,41 no período) aparecem no faturamento e podem ser desativados.</p>
+<p><b>Créditos e faixas gratuitas:</b> nenhum crédito promocional foi considerado; o relatório indica R$ 0,00 em economias. As faixas gratuitas usadas (721 h de IP externo, 0,5 GB de Artifact Registry, Cloud Logging) estão identificadas acima.</p>
+<p><b>Limitações:</b> tráfego, tamanho dos backups e dos snapshots foram estimados; preços de tabela podem mudar; impostos não incluídos.</p>
+</section>
+
+<!-- ===================== EVIDÊNCIAS ===================== -->
+<section class="page-break">
+<h2>6. Evidências de execução</h2>
+<p>Todas as execuções abaixo são do repositório <a href="https://github.com/Pedro-b0t/kube-shop-v2/actions">github.com/Pedro-b0t/kube-shop-v2/actions</a>, commit <code>5b81d1c</code> (exceto o plan inicial, <code>be9a98e</code>).</p>
+<table>
+  <tr><th>Execução</th><th>Finalidade</th><th>Resultado</th></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/45724065516">Infra plan #3</a></td><td>Validar e planejar antes de criar</td><td class="ok">Sucesso</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46098453372">Infra apply #4</a></td><td>Cenário 1 — criação do zero</td><td class="ok">Sucesso; pedido <code>6b0a3f4a47a9d4439be63eae</code></td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46100190684">Operação restart #1</a></td><td>Reinício dos serviços</td><td class="ok">Sucesso</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46100447106">Infra apply #5</a></td><td>Cenário 2 — db e2-small → e2-medium, <code>extra_packages=curl,git,unzip</code>, <code>update_os=true</code></td><td class="ok">Sucesso; <code>changed=3</code> por host, reinício controlado</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46102064137">Operação verify #2</a></td><td>Pedido preservado após reinício e alteração</td><td class="ok">Todas as verificações PASS</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46169867064">Infra apply #6</a></td><td>Cenário 3 — mesmos parâmetros, <code>check_idempotence=true</code></td><td class="ok">Terraform "No changes"; Ansible <code>changed=0</code></td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46172037119">Operação backup #8</a> e <a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46172218526">restore #9</a></td><td>Backup, novo pedido, restauração</td><td class="ok">Pedidos antes=7, depois=6</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46103273109">health #6</a>, <a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46103780079">logs #7</a></td><td>Rotinas de saúde e diagnóstico</td><td class="ok">Sucesso</td></tr>
+  <tr><td><a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46103964727">CI/CD #1</a>, <a href="https://github.com/Pedro-b0t/kube-shop-v2/actions/runs/46104300776">Implantar 1.0.0 #1</a></td><td>Integração com o CI/CD e implantação de versão</td><td class="ok">Sucesso</td></tr>
+</table>
+<div class="fig small"><img src="../evidencias/00-lista-execucoes-pipelines.png"><div class="cap">Figura 2 — Execuções dos pipelines de infraestrutura, operação e CI/CD.</div></div>
+
+<h3>6.1 Cenário 1 — Criação inicial</h3>
+<div class="fig small"><img src="../evidencias/01-plan-inicial.png"><div class="cap">Figura 3 — Plan inicial: Terraform apresenta os recursos a criar antes da execução.</div></div>
+<div class="fig small"><img src="../evidencias/02-cenario1-criacao-apply.png"><div class="cap">Figura 4 — Apply #4: validar, planejar, provisionar (Terraform), publicar imagens e configurar (Ansible) em sequência.</div></div>
+<div class="fig"><img src="../evidencias/17-console-vms.png"><div class="cap">Figura 5 — ACE-02/03: duas VMs; <code>kubeshop-dev-db</code> possui apenas IP interno.</div></div>
+<div class="fig small"><img src="../evidencias/15-loja-sacola.png"><div class="cap">Figura 6 — ACE-04: loja disponível, catálogo carregado e itens na sacola.</div></div>
+<div class="fig small"><img src="../evidencias/16-loja-pedido-confirmado.png"><div class="cap">Figura 7 — ACE-04: pedido fictício confirmado e listado em "Meus pedidos" após atualizar a página.</div></div>
+
+<h3>6.2 Cenário 2 — Atualização (infraestrutura + manutenção)</h3>
+<p>Alteração de parâmetros: <code>db_machine_type</code> de e2-small para e2-medium (Terraform, <i>update in-place</i> da VM do banco), <code>extra_packages=curl,git,unzip</code> e <code>update_os=true</code> (Ansible, com reinício controlado). Nenhum acesso manual aos servidores.</p>
+<div class="fig small"><img src="../evidencias/04-cenario2-alteracao-vm-banco.png"><div class="cap">Figura 8 — Apply #5: stack shared sem alterações; stack env altera somente <code>google_compute_instance.db</code> (update in-place).</div></div>
+<div class="fig small"><img src="../evidencias/03-restart-servicos.png"><div class="cap">Figura 9 — Rotina de reinício dos serviços pelo pipeline de operação.</div></div>
+<div class="fig"><img src="../evidencias/05-verify-isolamento-persistencia.png"><div class="cap">Figura 10 — ACE-03/04/05: após o reinício e a troca do tipo da VM do banco, o pedido <code>6b0a3f4a47a9d4439be63eae</code> continua no banco; porta 27017 fechada no IP público; VM do banco sem IP público.</div></div>
+
+<h3>6.3 Cenário 3 — Reexecução sem alterações</h3>
+<div class="fig small"><img src="../evidencias/13-cenario3-terraform-sem-alteracoes.png"><div class="cap">Figura 11 — Apply #6 com os mesmos parâmetros: "No changes" nas duas stacks do Terraform.</div></div>
+<p>No mesmo apply #6, o pipeline executou o <code>site.yml</code> duas vezes. A segunda execução terminou com <code>kubeshop-dev-app: ok=16 changed=0</code> e <code>kubeshop-dev-db: ok=26 changed=0</code>, e a etapa "segunda execução (idempotência)" passou. Na primeira execução houve <code>changed=1</code> por host porque <code>update_os=true</code> instalou atualizações publicadas desde o cenário anterior.</p>
+
+<h3>6.4 Backup e restauração (ACE-07)</h3>
+<div class="fig small"><img src="../evidencias/06-backup.png"><div class="cap">Figura 12 — Backup pelo pipeline. Log: <code>BACKUP_OK file=mongodb-1795887895.archive.gz destination=gs://kubeshop-zibiska-pm04-kubeshop-backups/dev/</code> (execução #8; o mesmo script roda diariamente via systemd timer).</div></div>
+<div class="fig small"><img src="../evidencias/14-restore-recuperacao.png"><div class="cap">Figura 13 — Restore #9 após criar um pedido depois do backup. Log: <code>Restaurado mongodb-1795887895.archive.gz: pedidos antes=7, depois=6</code> — o banco voltou exatamente ao estado do backup.</div></div>
+<div class="fig small"><img src="../evidencias/08-verify-pos-restore.png"><div class="cap">Figura 14 — Verificação da loja após a restauração.</div></div>
+
+<h3>6.5 Operação e CI/CD (ACE-06, ACE-08)</h3>
+<div class="fig small"><img src="../evidencias/09-health.png"><div class="cap">Figura 15 — Rotina de saúde (contêineres, readiness da API pelo Nginx, healthcheck do MongoDB e porta escutando só no IP privado).</div></div>
+<div class="fig small"><img src="../evidencias/10-logs.png"><div class="cap">Figura 16 — Rotina de diagnóstico por logs dos contêineres.</div></div>
+<div class="fig"><img src="../evidencias/11-cicd-aplicacao.png"><div class="cap">Figura 17 — CI/CD da aplicação: testes (Vitest), publicação das imagens no Artifact Registry e implantação com validação.</div></div>
+<div class="fig"><img src="../evidencias/12-deploy-versao-aplicacao.png"><div class="cap">Figura 18 — Implantação de uma versão específica (1.0.0), usada também como rollback.</div></div>
+
+<h3>6.6 Custos reais (ACE-09)</h3>
+<div class="fig small"><img src="../evidencias/18-custos-resumo.png"><div class="cap">Figura 19 — Faturamento do projeto em novembro/2026.</div></div>
+<div class="fig small"><img src="../evidencias/19-custos-por-produto.png"><div class="cap">Figura 20 — Custo por produto: total R$ 5,85 no período.</div></div>
+</section>
+
+<!-- ===================== RASTREABILIDADE ===================== -->
+<section class="page-break">
+<h2>7. Rastreabilidade: requisitos × entrega</h2>
+<h3>7.1 Critérios de aceite do escopo</h3>
+<table>
+  <tr><th style="width:20%">Critério</th><th>Evidência</th><th style="width:12%">Situação</th></tr>
+  <tr><td>ACE-01 Reprodução</td><td>Apply #4 criou o ambiente do zero a partir do código; pré-requisitos e parâmetros em <code>infra/README.md</code>.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-02 Duas VMs</td><td>Figura 5 e output do Terraform no apply #4.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-03 Isolamento</td><td>Figuras 5 e 10: readiness 200 pela rede privada; 27017 fechada; banco sem IP público.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-04 Aplicação</td><td>Figuras 6, 7 e 10.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-05 Persistência</td><td>Pedido preservado após reinício e após troca do tipo da VM do banco (Figura 10).</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-06 CI/CD</td><td>Figuras 17 e 18; seção 4.4.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-07 Recuperação</td><td>Figuras 12 a 14; pedidos antes=7, depois=6.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-08 Administração</td><td>Registros das execuções (Figura 2), rotinas de operação, pipeline de desativação; credenciais fora do código e dos logs.</td><td class="ok">Atendido*</td></tr>
+  <tr><td>ACE-09 Custos</td><td>Seção 5 e Figuras 19 e 20.</td><td class="ok">Atendido</td></tr>
+  <tr><td>ACE-10 Transferência</td><td><code>infra/README.md</code>, <code>docs/Operação.md</code>, <code>docs/Validação.md</code>, <code>docs/Arquitetura.md</code>, <code>evidencias/README.md</code>.</td><td class="ok">Atendido</td></tr>
+</table>
+<p style="font-size:9pt">* O pipeline de desativação está pronto e documentado; será executado após a apresentação, para manter o ambiente disponível na demonstração.</p>
+
+<h3>7.2 Requisitos do PM-04</h3>
+<table>
+  <tr><th style="width:32%">Requisito</th><th>Atendimento</th></tr>
+  <tr><td>Pipeline com execução manual e parâmetros</td><td>GitHub Actions, <code>workflow_dispatch</code> com 15 parâmetros (seção 4.2).</td></tr>
+  <tr><td>Terraform e Ansible em sequência</td><td>Jobs Provisionar → Configurar; inventário gerado do <code>terraform output</code>.</td></tr>
+  <tr><td>Logs claros e interrupção em erro</td><td>Resumos de plan/validação na execução, artefatos de log, falha interrompe os jobs seguintes.</td></tr>
+  <tr><td>Terraform: VM, rede, regras, variáveis, init/plan/apply, state preservado</td><td>Duas stacks com variáveis; state em GCS versionado; Cenário 3 sem recriações.</td></tr>
+  <tr><td>Ansible: Docker, contêineres, versões, SO, pacotes, idempotência</td><td>Roles <code>docker</code>, <code>app</code>, <code>mongodb</code>, <code>common</code>; parâmetros <code>app_version</code>, <code>update_os</code>, <code>extra_packages</code>; segunda execução com <code>changed=0</code>.</td></tr>
+  <tr><td>Cenários 1, 2 e 3</td><td>Apply #4, #5 e #6 (seção 6).</td></tr>
+  <tr><td>Credenciais em Secrets</td><td>GitHub Secrets + WIF; nenhuma credencial no repositório.</td></tr>
+  <tr><td>Tags explícitas</td><td><code>api:1.0.0</code>, <code>frontend:1.0.0</code>, <code>mongo:8.0.17</code>; CI usa <code>sha-&lt;commit&gt;</code>.</td></tr>
+</table>
+
+<h2>8. Operação, desativação e limitações</h2>
+<h3>8.1 Operação pela equipe do cliente</h3>
+<p>As rotinas ficam em <b>Actions → Run workflow</b>. Cotidianas: <i>Infra - Operacao</i> (<code>health</code>, <code>verify</code>, <code>logs</code>, <code>restart</code>, <code>backup</code>) e <i>Infra - Implantar versao da aplicacao</i>. Destrutivas, com confirmação digitada: <code>restore</code> e <i>Infra - Desativar ambiente</i>. Parâmetros, resultados esperados e ações em caso de falha estão em <code>infra/README.md</code> e <code>docs/Operação.md</code>.</p>
+<h3>8.2 Desativação e destino dos dados</h3>
+<p>O workflow de desativação faz um backup final, remove VMs, discos (incluindo o disco de dados), IPs, NAT e rede, e informa o que continua cobrando: snapshots até o fim da retenção, backups no bucket (cobrança por GB) e o Artifact Registry. O bucket de backups e o registry só são removidos com uma segunda confirmação explícita; o bucket do Terraform state nunca é removido pelo pipeline.</p>
+<h3>8.3 Limitações e melhorias</h3>
+<ul>
+  <li>Sem DNS e TLS (seção 3.5).</li>
+  <li>Uma única zona: falha da zona derruba a loja; a recuperação usa snapshot ou backup.</li>
+  <li>MongoDB em instância única, sem réplica; adequado ao volume de pedidos fictícios.</li>
+  <li>Sem monitoramento com alertas; a saúde é consultada sob demanda pelo pipeline.</li>
+  <li>Melhorias sugeridas: domínio com HTTPS, alertas no Cloud Monitoring, agendamento para desligar o ambiente fora do horário e aprovação obrigatória em <code>prod</code> por <i>GitHub Environments</i>.</li>
+</ul>
+</section>
+
+</body>
+</html>
